@@ -13,3 +13,7 @@ class AuthenticationError(AppException):
 class ForbiddenError(AppException):
     def __init__(self, message: str="Access Denied"):
         super().__init__(message, 403)
+        
+class NotFoundError(AppException):
+    def __init__(self,message:str = "Resource not found"):
+        super().__init__(message,404)

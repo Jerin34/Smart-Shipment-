@@ -8,5 +8,5 @@ class UserResponse(BaseModel):
     email:EmailStr
     role:UserRole
     is_active:bool
-    creating_at:datetime
+    created_at:datetime
     model_config = ConfigDict(from_attributes=True)

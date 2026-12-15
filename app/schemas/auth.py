@@ -17,7 +17,7 @@ class UserLogin(BaseModel):
     password:str = Field(min_length=8,max_length=120)
 
 class TokenResponse(BaseModel):
-    acess_token:str
+    access_token:str
     token_type:str = "bearer"
     
     

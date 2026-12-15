@@ -9,7 +9,7 @@ class UserRepository:
         query = select(User).where(User.email == email)
         result  = await self.db.execute(query)
         return result.scalar_one_or_none()
-    async def get_user_by_id(self,user_id:int):
+    async def get_by_id(self,user_id:int)->User | None:
         return await self.db.get(User,user_id)
     async def create(self,user:User) -> User:
         self.db.add(user)
