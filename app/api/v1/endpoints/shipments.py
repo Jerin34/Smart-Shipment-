@@ -1,5 +1,6 @@
 from fastapi import APIRouter,Depends,Query,status
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.db.session import get_db
 from app.core.enums import (
     UserRole,
@@ -17,7 +18,16 @@ from app.schemas.shipment import (
     ShipmentResponse,
     ShipmentListResponse
 )
+
+from app.schemas.allocation import (
+    AllocationResponse,
+    AssignmentHistoryResponse
+)
+
 from app.services.shipment_service import ShipmentService
+from app.services.allocation_service import AllocationService
+
+
 router = APIRouter(
     prefix="/shipments",
     tags=["shipments"]
@@ -140,3 +150,43 @@ async def cancel_shipment(
     )
 
     return ShipmentResponse.model_validate(shipment)
+
+@router.post(
+    "/{shipment_id}/assign",
+    response_model=AllocationResponse,
+    status_code=status.HTTP_201_CREATED
+)
+async def assign_shipment(shipment_id: int,db: AsyncSession = Depends(get_db),current_user: User = Depends(require_roles(UserRole.ADMIN) ))-> AllocationResponse:
+    service  = AllocationService(db)
+    result = await service.assign_shipment(
+        shipment_id,
+        current_user
+    )
+
+    return AllocationResponse.model_validate(result)
+@router.get(
+    "/{shipment_id}/assignments",
+    response_model=list[AssignmentHistoryResponse]
+)
+async def get_assignment_history(
+    shipment_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(
+        require_roles(
+            UserRole.ADMIN,
+            UserRole.CUSTOMER
+        )
+    )
+) -> list[AssignmentHistoryResponse]:
+
+    service = AllocationService(db)
+
+    results = await service.get_assignment_history(
+        shipment_id,
+        current_user
+    )
+
+    return [
+        AssignmentHistoryResponse.model_validate(item)
+        for item in results
+    ]
