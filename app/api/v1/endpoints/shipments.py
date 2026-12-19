@@ -23,10 +23,14 @@ from app.schemas.allocation import (
     AllocationResponse,
     AssignmentHistoryResponse
 )
+from app.schemas.tracking import (
+    ShipmentStatusUpdate,
+    ShipmentStatusUpdateResponse
+)
 
 from app.services.shipment_service import ShipmentService
 from app.services.allocation_service import AllocationService
-
+from app.services.lifecycle_service import LifecycleService
 
 router = APIRouter(
     prefix="/shipments",
@@ -151,6 +155,28 @@ async def cancel_shipment(
 
     return ShipmentResponse.model_validate(shipment)
 
+@router.patch(
+    "/{shipment_id}/status",
+    response_model=ShipmentStatusUpdateResponse
+)
+async def update_shipment_status(
+    shipment_id: int,
+    data: ShipmentStatusUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(
+        require_roles(UserRole.DELIVERY_AGENT)
+    )
+):
+
+    service = LifecycleService(db)
+
+    return await service.update_status(
+        shipment_id=shipment_id,
+        data=data,
+        current_user=current_user
+    )
+    
+    
 @router.post(
     "/{shipment_id}/assign",
     response_model=AllocationResponse,
@@ -190,3 +216,26 @@ async def get_assignment_history(
         AssignmentHistoryResponse.model_validate(item)
         for item in results
     ]
+@router.get(
+    "/reports/overdue",
+    response_model=list[ShipmentResponse]
+)
+async def list_overdue_shipments(
+    page: int = Query(default=1, ge=1),
+
+    limit: int = Query(default=20, ge=1, le=100),
+
+    db: AsyncSession = Depends(get_db),
+
+    current_user: User = Depends(
+        require_roles(UserRole.ADMIN)
+    )
+):
+
+    service = ShipmentService(db)
+
+    return await service.list_overdue_shipments(
+        current_user=current_user,
+        page=page,
+        limit=limit
+    )

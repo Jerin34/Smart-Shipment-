@@ -324,3 +324,28 @@ class ShipmentService:
         except Exception:
             await self.db.rollback()
             raise
+        
+        
+    async def list_overdue_shipments(
+        self,
+        current_user: User,
+        page: int = 1,
+        limit: int = 20
+    ) -> list[ShipmentResponse]:
+
+        if current_user.role != UserRole.ADMIN:
+            raise ForbiddenError(
+                "Only administrators can view overdue shipments"
+            )
+
+        offset = (page - 1) * limit
+
+        shipments = await self.repository.list_overdue_shipments(
+            offset=offset,
+            limit=limit
+        )
+
+        return [
+            ShipmentResponse.model_validate(shipment)
+            for shipment in shipments
+        ]

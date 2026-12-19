@@ -5,7 +5,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.shipment import Shipment
 from app.core.enums import ShipmentStatus, ShipmentPriority
 
+from datetime import datetime, timezone
 
+from app.core.shipment_rules import TERMINAL_STATUSES
 class ShipmentRepository:
 
     def __init__(self, db: AsyncSession):
@@ -133,3 +135,28 @@ class ShipmentRepository:
         await self.db.refresh(shipment)
 
         return shipment
+    async def list_overdue_shipments(
+        self,
+        offset: int = 0,
+        limit: int = 20
+    ) -> list[Shipment]:
+
+        statement = (
+            select(Shipment)
+            .where(
+                Shipment.estimated_delivery_at
+                < datetime.now(timezone.utc),
+
+                Shipment.status.not_in(TERMINAL_STATUSES)
+            )
+            .order_by(
+                Shipment.estimated_delivery_at.asc(),
+                Shipment.id.asc()
+            )
+            .offset(offset)
+            .limit(limit)
+        )
+
+        result = await self.db.execute(statement)
+
+        return list(result.scalars().all())
