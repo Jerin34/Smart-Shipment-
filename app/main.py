@@ -1,3 +1,4 @@
+import asyncio
 from fastapi import FastAPI
 from fastapi import Depends,HTTPException
 from sqlalchemy import text
@@ -8,12 +9,39 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 from app.api.v1.router import api_router
 from app.core.exceptions import AppException
+from redis.exceptions import RedisError
+from app.db.redis import check_redis_connection
+from app.db.redis import close_redis
+from app.tasks.overdue_tasks import run_overdue_scheduler
+from contextlib import asynccontextmanager, suppress
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+
+    scheduler_task = asyncio.create_task(
+        run_overdue_scheduler()
+    )
+
+    try:
+
+        yield
+
+    finally:
+
+        scheduler_task.cancel()
+
+        with suppress(asyncio.CancelledError):
+
+            await scheduler_task
+
+        await close_redis()
 
 app = FastAPI(
     title=settings.APP_NAME,
     description=settings.APP_DESCRIPTION,
     version=settings.APP_VERSION,
     debug=settings.DEBUG,
+    lifespan=lifespan
 )
 
 @app.get('/')
@@ -39,6 +67,18 @@ async def database_health(db:AsyncSession=Depends(get_db)):
     except Exception as e:
         print(f"Database error: {type(e).__name__}: {e}")
         raise HTTPException(status_code=503,detail="Database connection failed or unavailable")
+    
+@app.get("/health/redis")
+async def redis_health():
+    try:
+        if await check_redis_connection():
+            return {
+                "status":"healthy",
+                "redis":"connected"
+            }
+    except RedisError:
+        raise HTTPException(status_code=503,detail="Redis connection failed or unavailable")
+
 app.include_router(
     api_router,
     prefix=settings.API_V1_PREFIX

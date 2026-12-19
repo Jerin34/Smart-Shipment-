@@ -8,11 +8,15 @@ from app.core.enums import (
     ShipmentStatus,
     ShipmentPriority
 )
+
 from app.core.exceptions import (
     NotFoundError,
     ForbiddenError,
     ConflictError
 )
+
+from app.services.cache_service import invalidate_public_tracking
+
 from app.models.user import User
 from app.models.shipment import Shipment
 from app.models.tracking_event import TrackingEvent
@@ -162,6 +166,7 @@ class ShipmentService:
 
             if not updates:
                 await self.db.commit()
+                
                 return shipment
 
             priority_changed = (
@@ -180,6 +185,7 @@ class ShipmentService:
             await self.repository.update(shipment)
 
             await self.db.commit()
+            await invalidate_public_tracking(shipment.tracking_number)
 
             return shipment
 
@@ -318,7 +324,7 @@ class ShipmentService:
             await self.repository.update(shipment)
 
             await self.db.commit()
-
+            await invalidate_public_tracking(shipment.tracking_number)
             return shipment
 
         except Exception:

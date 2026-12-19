@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(
         default=30,gt=0
     )
+    REDIS_URL:str = "redis://localhost:6379/0"
+    CACHE_TTL_SECONDS: int = 60
+    OVERDUE_CHECK_INTERVAL_SECONDS: int = 300
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

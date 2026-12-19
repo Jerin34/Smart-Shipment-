@@ -18,6 +18,8 @@ from app.models.audit_log import AuditLog
 from app.repositories.shipment_repository import ShipmentRepository
 from app.repositories.tracking_repository import TrackingRepository
 
+from app.services.cache_service import invalidate_public_tracking
+
 from app.schemas.tracking import (
     ShipmentStatusUpdate,ShipmentStatusUpdateResponse
 )
@@ -107,6 +109,7 @@ class LifecycleService:
             )
             
             await self.db.commit()
+            await invalidate_public_tracking(shipment.tracking_number)
             return response
         except Exception:
             await self.db.rollback()

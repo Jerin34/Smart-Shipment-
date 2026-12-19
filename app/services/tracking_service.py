@@ -1,6 +1,8 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from pydantic import ValidationError
+
 from app.core.enums import UserRole
 from app.core.exceptions import NotFoundError, ForbiddenError
 
@@ -19,6 +21,8 @@ from app.schemas.tracking import (
     TrackingEventResponse
 )
 
+from app.services.cache_service import cache_service
+from app.utils.cache_keys import public_tracking_cache_key
 
 class TrackingService:
 
@@ -37,9 +41,31 @@ class TrackingService:
         tracking_number: str
     ) -> PublicTrackingResponse:
 
+        tracking_number = tracking_number.strip().upper()
+
+        cache_key = public_tracking_cache_key(tracking_number)
+
+        # 1. Check Redis cache
+
+        cached_data = await cache_service.get(cache_key)
+
+        if cached_data is not None:
+
+            try:
+
+                return PublicTrackingResponse.model_validate_json(
+                    cached_data
+                )
+
+            except ValidationError:
+
+                await cache_service.delete(cache_key)
+
+        # 2. Cache miss: Query PostgreSQL
+
         shipment = (
             await self.shipment_repository.get_by_tracking_number(
-                tracking_number.strip().upper()
+                tracking_number
             )
         )
 
@@ -50,7 +76,9 @@ class TrackingService:
             shipment.id
         )
 
-        return PublicTrackingResponse(
+        # 3. Build response
+
+        response = PublicTrackingResponse(
             tracking_number=shipment.tracking_number,
             status=shipment.status,
             estimated_delivery_at=shipment.estimated_delivery_at,
@@ -64,7 +92,14 @@ class TrackingService:
             ]
         )
 
-    # 2. Private shipment tracking
+        # 4. Store response in Redis
+
+        await cache_service.set(
+            key=cache_key,
+            value=response.model_dump_json()
+        )
+
+        return response
 
     async def get_private_tracking(
         self,

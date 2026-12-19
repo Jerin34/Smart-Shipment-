@@ -11,13 +11,25 @@ from app.schemas.tracking import PrivateTrackingResponse
 from app.services.tracking_service import TrackingService
 from app.schemas.tracking import PublicTrackingResponse
 
+from app.dependencies.rate_limit import rate_limit
+
 router = APIRouter(
     prefix="/tracking",
     tags=["Tracking"]
 )
 @router.get(
     "/{tracking_number}",
-    response_model=PublicTrackingResponse
+    response_model=PublicTrackingResponse,
+    dependencies=[
+        Depends(
+            rate_limit(
+                scope="public_tracking",
+                limit=30,
+                window=60,
+                fail_open=True
+            )
+        )
+    ]
 )
 async def get_public_tracking(
     tracking_number: str,

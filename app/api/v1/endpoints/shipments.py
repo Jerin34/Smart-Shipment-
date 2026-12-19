@@ -1,4 +1,4 @@
-from fastapi import APIRouter,Depends,Query,status
+from fastapi import APIRouter,Depends,Query,status,BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
@@ -11,6 +11,9 @@ from app.dependencies.auth import (
     get_current_user,
     require_roles
 )
+
+from app.tasks.notification_tasks import (send_shipment_status_notification)
+
 from app.models.user import User
 from app.schemas.shipment import (
     ShipmentCreate,
@@ -162,6 +165,7 @@ async def cancel_shipment(
 async def update_shipment_status(
     shipment_id: int,
     data: ShipmentStatusUpdate,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(
         require_roles(UserRole.DELIVERY_AGENT)
@@ -170,12 +174,20 @@ async def update_shipment_status(
 
     service = LifecycleService(db)
 
-    return await service.update_status(
+    response = await service.update_status(
         shipment_id=shipment_id,
         data=data,
         current_user=current_user
     )
-    
+
+    background_tasks.add_task(
+        send_shipment_status_notification,
+        shipment_id=response.shipment_id,
+        tracking_number=response.tracking_number,
+        status=response.current_status.value
+    )
+
+    return response
     
 @router.post(
     "/{shipment_id}/assign",
