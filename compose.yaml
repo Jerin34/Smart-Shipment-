@@ -1,4 +1,5 @@
 services:
+
   postgres:
     image: postgres:17-alpine
 
@@ -6,43 +7,58 @@ services:
       POSTGRES_USER: shipment_user
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_DB: shipment_db
+
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
     healthcheck:
-      test: ["CMD-SHELL","pg-isready -U shipment_user -d shipment_db"]
+      test: ["CMD-SHELL", "pg_isready -U shipment_user -d shipment_db"]
       interval: 10s
       timeout: 5s
       retries: 5
+
     restart: unless-stopped
 
   redis:
-    image: redis:7-alphine
+    image: redis:7-alpine
 
     healthcheck:
-    tests:["CMD","redis-cli", "ping" ]
-    interval: 10s
-    timeout: 5s
-    retries: 5
-  restart: unless-stopped
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
-api:
-  build: .
-  image: smart-shipment-management:1.0
-  ports:
-    - "8000:8000"
-  enviornment:
-    DATABASE_URL: "postgresql+asyncpg://shipment_user:${POSTGRES_PASSWORD}@postgres:5432/shipment_db"
-    REDIS_URL: "redis://redis:6379/0"
-    JWT_SECRET_KEY:  ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
-    DEBUG: "false"
-    CACHE_TTL_SECONDS: "60"
-    OVERDUE_CHECK_INTERVAL_SECONDS: "300"
-  depends_on:
-    postgres:
-      condition: service_healthy
-    redis:
-      condition: service_healthy
-  restart: unless-stopped
+    restart: unless-stopped
+
+  api:
+    build: .
+
+    image: smart-shipment-management:1.0
+
+    ports:
+      - "8000:8000"
+
+    environment:
+      DATABASE_URL: "postgresql+asyncpg://shipment_user:${POSTGRES_PASSWORD}@postgres:5432/shipment_db"
+
+      REDIS_URL: "redis://redis:6379/0"
+
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
+
+      DEBUG: "false"
+
+      CACHE_TTL_SECONDS: "60"
+
+      OVERDUE_CHECK_INTERVAL_SECONDS: "300"
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+      redis:
+        condition: service_healthy
+
+    restart: unless-stopped
 
 volumes:
   postgres_data:
