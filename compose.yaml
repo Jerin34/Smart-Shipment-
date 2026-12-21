@@ -1,5 +1,4 @@
 services:
-
   postgres:
     image: postgres:17-alpine
 
@@ -32,7 +31,6 @@ services:
 
   api:
     build: .
-
     image: smart-shipment-management:1.0
 
     ports:
@@ -40,23 +38,24 @@ services:
 
     environment:
       DATABASE_URL: "postgresql+asyncpg://shipment_user:${POSTGRES_PASSWORD}@postgres:5432/shipment_db"
-
       REDIS_URL: "redis://redis:6379/0"
-
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY is required}
-
       DEBUG: "false"
-
       CACHE_TTL_SECONDS: "60"
-
       OVERDUE_CHECK_INTERVAL_SECONDS: "300"
 
     depends_on:
       postgres:
         condition: service_healthy
-
       redis:
         condition: service_healthy
+
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
     restart: unless-stopped
 
