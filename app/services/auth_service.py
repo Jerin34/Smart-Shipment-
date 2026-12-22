@@ -38,7 +38,7 @@ class AuthService:
         except IntegrityError as exc:
             await self.db.rollback()
             if getattr(exc.orig,"sqlstate",None) == "23505":
-                raise ConflictError("Email already exists") from exec
+                raise ConflictError("Email already exists") from exc
             raise
         return user
     async def login(self,data:UserLogin) -> TokenResponse:

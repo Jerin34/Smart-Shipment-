@@ -131,13 +131,13 @@ class AllocationService:
         if current_user.role == UserRole.CUSTOMER:
             if shipment.sender_id != current_user.id:
                 raise NotFoundError("shipment Not Found")
-        elif current_user.role == UserRole.ADMIN:
+        elif current_user.role != UserRole.ADMIN:
             raise ForbiddenError("Access denied")
         stmt = (select(ShipmentAssignment).where(ShipmentAssignment.shipment_id == shipment_id).order_by(
             ShipmentAssignment.created_at.asc(),ShipmentAssignment.id.asc()
         ))
         result = await self.db.execute(stmt)
-        assignments = result.scalars.all()
+        assignments = result.scalars().all()
         return [
             
             {
