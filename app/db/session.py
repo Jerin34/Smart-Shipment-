@@ -1,3 +1,4 @@
+import ssl
 from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import (
@@ -9,6 +10,11 @@ engine = create_async_engine(
     settings.DATABASE_URL,
     echo=settings.DEBUG,
     pool_pre_ping=True,
+    connect_args=(
+        {"ssl": ssl.create_default_context()}
+        if settings.ENVIRONMENT == "production"
+        else {}
+    )
 )
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,
